@@ -529,13 +529,25 @@ def inventory(client,server=None):
     return selected,shadowed
 
 
+def validate_supported_sources(selected):
+    """Report every unsupported source before writing any output."""
+    unsupported = sorted(
+        key for key, (_, source) in selected.items()
+        if not (
+            key in FORMATS or key in CLIENT_OUTPUT_NAMES
+            or key in ('item.dat', 'itemdat.wpdat', 'odd.dat', 'odd_d01.dat')
+            or source.suffix.lower() in TEXT_SUFFIXES
+        )
+    )
+    require(not unsupported, 'unsupported data file(s): ' + ', '.join(unsupported))
+
+
 def export_all(client,server,destination):
     client=client.resolve();server=server.resolve() if server is not None else None;destination=destination.resolve()
     require(not destination.is_relative_to(client) and (server is None or not destination.is_relative_to(server)), 'output must be outside source projects')
     selected,shadowed=inventory(client,server)
     # Reject unsupported future assets rather than claim an incomplete export.
-    for key,(_,source) in selected.items():
-        require(key in FORMATS or key in CLIENT_OUTPUT_NAMES or key in ('item.dat','itemdat.wpdat','odd.dat','odd_d01.dat') or source.suffix.lower() in TEXT_SUFFIXES, 'unsupported data file: '+key)
+    validate_supported_sources(selected)
     manifest={'schema_version':SCHEMA_VERSION,'client_source':str(client),'server_source':str(server) if server is not None else None,
               'priority':'client-over-server','scope':('Client/data resources.' if server is None else 'Client/data, server/Data and server/listdata resources.') + ' Original account databases, SQLite sidecars, database-path overrides, source code, project metadata and licensing documents are excluded.',
               'assets':[]}
